@@ -2,6 +2,7 @@
 from libcpp cimport bool
 from libcpp.string cimport string
 from libcpp.vector cimport vector
+import math
 import numpy as np
 cimport numpy as np
 from cython.operator cimport dereference as deref
@@ -9,7 +10,6 @@ from cython.operator cimport dereference as deref
 USE_ROS_MAP = True
 if USE_ROS_MAP:
     from nav_msgs.msg import OccupancyGrid
-    import transforms3d
 
 cdef extern from "includes/RangeLib.h":
     # define flags
@@ -128,10 +128,26 @@ PyOMap: wraps OMap class
 #     roll, pitch, yaw = tf.transformations.euler_from_quaternion((x, y, z, w))
 #     return yaw
 
+_FLOAT_EPS = float(np.finfo(np.float64).eps)
+
 def quaternion_to_angle(q):
+    """Convert a quaternion _message_ into its yaw angle in radians.
+
+    This is the arithmetic of transforms3d.euler.quat2euler([w, x, y, z], axes='sxyz')[2],
+    which this function used to call, written out so that the module does not need
+    transforms3d. Plain Python floats on purpose: the result stays bit for bit the same."""
     x, y, z, w = q.x, q.y, q.z, q.w
-    ai, aj, ak = transforms3d.euler.quat2euler([w, x, y,  z], axes='sxyz')
-    return ak
+    nq = w*w + x*x + y*y + z*z
+    if nq < _FLOAT_EPS:
+        return 0.0
+    s = 2.0/nq
+    Y = y*s
+    Z = z*s
+    m00 = 1.0-(y*Y+z*Z)
+    m10 = x*Y+w*Z
+    if math.sqrt(m00*m00 + m10*m10) > _FLOAT_EPS * 4.0:
+        return math.atan2(m10, m00)
+    return 0.0
 
 cdef class PyOMap:
     cdef OMap *thisptr      # hold a C++ instance which we're wrapping
