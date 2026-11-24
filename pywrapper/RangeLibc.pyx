@@ -338,8 +338,8 @@ cdef class PyRayMarchingGPU:
     cdef float max_range
     def __cinit__(self, PyOMap Map, float max_range):
         if SHOULD_USE_CUDA == False:
-            print("CANNOT USE RayMarchingGPU - must compile RangeLib with USE_CUDA=1")
-            return
+            raise RuntimeError("CANNOT USE RayMarchingGPU - range_libc was built without CUDA. "
+                               "Rebuild it with WITH_CUDA=ON")
         self.max_range = max_range
         self.thisptr = new RayMarchingGPU(deref(Map.thisptr), max_range)
     def __dealloc__(self):
