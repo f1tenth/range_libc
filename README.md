@@ -38,8 +38,6 @@ Then use cmake3.6 instead of cmake in the above instructions for building the ra
 
 To build the code and its associated Python wrappers for use in Python code, do the following. You may have to install Cython if you do not already have it on your system.
 
-Another dependency for building the python wrapper is [transforms3d](https://matthew-brett.github.io/transforms3d/) which replace tf.transformations in ROS 1.
-
 ```
 # clone the repository
 git clone https://github.com/kctess5/range_libc
@@ -55,6 +53,20 @@ python test.py
 ```
 
 To see example usage of the Python wrappers (using the ROS specific helpers) see [https://github.com/f1tenth/particle_filter](https://github.com/f1tenth/particle_filter). See the [/docs](/docs) folder for documentation.
+
+### Python wrappers with CMake
+
+The CMake build also compiles the Python module `range_libc` and installs it into `lib/python3.X/site-packages` under the install prefix. It needs Cython 3.0 or newer and the NumPy headers.
+
+```
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=<prefix>
+cmake --build build
+cmake --install build
+```
+
+`-DWITH_CUDA=AUTO` (the default) compiles the GPU ray casting method when a CUDA compiler is found, `ON` fails without one, and `OFF` never uses CUDA. A module built without CUDA has every CPU method, and `PyRayMarchingGPU` raises an error instead of running on the CPU. `-DBUILD_BENCHMARK=OFF` skips the C++ benchmark.
+
+[particle_filter](https://github.com/f1tenth/particle_filter) includes this repository as a git submodule and builds the module this way as part of its own colcon build.
 
 ### Building on a Jetson Orin
 
