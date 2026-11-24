@@ -86,7 +86,7 @@ cdef extern from "includes/RangeLib.h" namespace "ranges":
         void calc_range_many(float * ins, float * outs, int num_casts)
         # these do
         void numpy_calc_range(float * ins, float * outs, int num_casts)
-        void numpy_calc_range_angles(float * ins, float * angles, float * outs, int num_casts, int num_angles)
+        void numpy_calc_range_angles(float * ins, float * angles, float * outs, int num_casts, int num_angles) except +
         void eval_sensor_model(float * obs, float * ranges, double * outs, int rays_per_particle, int particles)
         void set_sensor_model(double * table, int width)
         # void numpy_calc_range_angles(float * ins, float * angles, float * outs, int num_casts, int num_angles)

@@ -859,13 +859,16 @@ namespace ranges {
 			return;
 			#endif
 			
-			int particles_per_iter = std::ceil((float)CHUNK_SIZE / (float)num_angles);
-			int iters = std::ceil((float)num_particles / (float) particles_per_iter);
+			// One GPU batch holds at most CHUNK_SIZE rays, and its input buffer of 3*CHUNK_SIZE
+			// floats takes the poses of the batch followed by the angles.
 			// must allways do the correct number of angles, can only split on the particles
-			for (int i = 0; i < iters; ++i) {
-				int num_in_chunk = particles_per_iter;
-				if (i == iters - 1) num_in_chunk = num_particles-i*particles_per_iter;
-				rmc->numpy_calc_range_angles(&ins[i*num_in_chunk*3], angles, &outs[i*num_in_chunk*num_angles],
+			if (num_angles < 1) return;
+			int particles_per_iter = std::min(CHUNK_SIZE / num_angles, (3 * CHUNK_SIZE - num_angles) / 3);
+			if (particles_per_iter < 1)
+				throw std::invalid_argument("RayMarchingGPU: too many angles for one GPU batch, increase CHUNK_SIZE");
+			for (int first = 0; first < num_particles; first += particles_per_iter) {
+				int num_in_chunk = std::min(particles_per_iter, num_particles - first);
+				rmc->numpy_calc_range_angles(&ins[first*3], angles, &outs[first*num_angles],
 					num_in_chunk, num_angles);
 			}
 			#else
