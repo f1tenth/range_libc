@@ -68,6 +68,48 @@ glt = range_libc.PyGiantLUTCast(testMap, 500, 108)
 # this is for testing the amount of raw functional call overhead, does not compute ranges
 # null = range_libc.PyNull(testMap, 500, 108)
 
+def bench_gpu():
+	# The GPU method only takes batched queries, so it cannot go through bench() below, which
+	# also calls calc_range for single rays. It is compared with the CPU ray marching instead:
+	# on the same queries the two must agree within one map cell. A few rays in ten million
+	# come out further apart than that, so one ray in 10000 may be further off.
+	# The batched calls take one pose per row. For a map loaded from an image, as here, poses
+	# and ranges are in cells.
+	print("Init: rmgpu")
+	rmgpu = range_libc.PyRayMarchingGPU(testMap, 500)
+	side = min(testMap.width(), testMap.height()) - 2.0
+
+	def poses(n):
+		q = np.random.random((n,3)).astype(np.float32)
+		q[:,:2] = q[:,:2] * side + 1.0
+		q[:,2] *= np.pi * 2.0
+		return q
+
+	def compare(name, call, num_ranges):
+		ranges_cpu = np.zeros(num_ranges, dtype=np.float32)
+		ranges_gpu = np.zeros(num_ranges, dtype=np.float32)
+		call(rmgpu, ranges_gpu) # the first GPU call is slower, keep it out of the timing
+		ranges_gpu[:] = -1.0 # a range that the GPU does not write stays visible
+		start = time.time()
+		call(rm, ranges_cpu)
+		dur_cpu = time.time() - start
+		start = time.time()
+		call(rmgpu, ranges_gpu)
+		dur_gpu = time.time() - start
+		diff = np.abs(ranges_cpu - ranges_gpu)
+		num_far = int((diff > 1.0).sum())
+		print(",,,rmgpu "+name+": finished computing", num_ranges, "ranges in", dur_gpu, "sec, rm:", dur_cpu, "sec")
+		print(",,,rmgpu "+name+":", num_far, "ranges differ from rm by more than one cell, mean difference:", diff.mean(), "cells")
+		return num_far <= num_ranges / 10000
+
+	queries = poses(num_vals)
+	ok = compare("calc_range_many", lambda obj, out: obj.calc_range_many(queries, out), num_vals)
+	# 6000 poses x 60 angles is more than one GPU batch of CHUNK_SIZE (262144) rays
+	particles = poses(6000)
+	angles = np.linspace(-0.75*np.pi, 0.75*np.pi, 60).astype(np.float32)
+	ok = compare("calc_range_repeat_angles", lambda obj, out: obj.calc_range_repeat_angles(particles, angles, out), 6000*60) and ok
+	return ok
+
 for x in range(10):
 	vals = np.random.random((3,num_vals)).astype(np.float32)
 	vals[0,:] *= (testMap.width() - 2.0)
@@ -129,4 +171,13 @@ for x in range(10):
 
 	# this is for testing the amount of raw functional call overhead, does not compute ranges
 	# bench(null, "null")
+
+gpu_ok = True
+if range_libc.SHOULD_USE_CUDA:
+	gpu_ok = bench_gpu()
+else:
+	print("Skipping rmgpu: range_libc was built without CUDA")
 print("DONE")
+if not gpu_ok:
+	print("FAILED: rmgpu differs from rm")
+	exit(1)
