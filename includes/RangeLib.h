@@ -771,6 +771,12 @@ namespace ranges {
 		int memory() { return map.memory(); }
 	};
 
+	// TODO: find out why RayMarchingGPU and RayMarching disagree on a few rays. On the same
+	// queries about 1 ray in 6 million differs by more than one map cell, and in the worst case
+	// seen one method hits a wall where the other returns max_range (measured on
+	// maps/synthetic.map.png with CUDA 13.2 on a Jetson Orin NX). A Bresenham line agrees
+	// with neither method consistently. Until this is understood, pywrapper/test.py accepts
+	// 1 ray in 10000 that is further off.
 	class RayMarchingGPU : public RangeMethod
 	{
 	public:

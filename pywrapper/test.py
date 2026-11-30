@@ -71,8 +71,10 @@ glt = range_libc.PyGiantLUTCast(testMap, 500, 108)
 def bench_gpu():
 	# The GPU method only takes batched queries, so it cannot go through bench() below, which
 	# also calls calc_range for single rays. It is compared with the CPU ray marching instead:
-	# on the same queries the two must agree within one map cell. A few rays in ten million
-	# come out further apart than that, so one ray in 10000 may be further off.
+	# on the same queries the two must agree within one map cell.
+	# TODO: a few rays in ten million come out further apart than that, see the TODO at
+	# RayMarchingGPU in includes/RangeLib.h. Until that is understood, one ray in 10000 may be
+	# further off. Then make this a hard limit.
 	# The batched calls take one pose per row. For a map loaded from an image, as here, poses
 	# and ranges are in cells.
 	print("Init: rmgpu")
